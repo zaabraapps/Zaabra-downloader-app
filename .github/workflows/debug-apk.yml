@@ -27,7 +27,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v3
 
       - name: Build debug APK
-        run: ./gradlew assembleGenericDebug
+        run: ./gradlew assembleGenericDebug -PnoSplits
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
