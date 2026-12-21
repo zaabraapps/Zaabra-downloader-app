@@ -1,12 +1,15 @@
-name: Android CI
+name: Android APK
 
 on:
   pull_request:
-    branches: [ "main" ]
+    branches: ["main", "feat/ek-tap-redesign"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
 
     steps:
@@ -23,14 +26,64 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - uses: gradle/actions/setup-gradle@v3
+
+      - name: Validate release signing secrets
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [[ -n "$KEYSTORE_BASE64" ]] || { echo "::error::Missing required signing secret KEYSTORE_BASE64"; exit 1; }
+          [[ -n "$KEYSTORE_PASSWORD" ]] || { echo "::error::Missing required signing secret KEYSTORE_PASSWORD"; exit 1; }
+          [[ -n "$KEY_ALIAS" ]] || { echo "::error::Missing required signing secret KEY_ALIAS"; exit 1; }
+          [[ -n "$KEY_PASSWORD" ]] || { echo "::error::Missing required signing secret KEY_PASSWORD"; exit 1; }
+
+      - name: Prepare release keystore
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/ek-tap-release.jks"
+          test -s "$RUNNER_TEMP/ek-tap-release.jks"
+
+      - name: Calculate build number
+        id: build-number
+        shell: bash
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_NUMBER" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Invalid workflow run number"; exit 1; }
+          [[ "$RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]] || { echo "::error::Invalid workflow attempt"; exit 1; }
+          (( RUN_ATTEMPT < 1000 )) || { echo "::error::Workflow attempt limit reached"; exit 1; }
+          build_number=$((RUN_NUMBER * 1000 + RUN_ATTEMPT))
+          printf 'value=%s\n' "$build_number" >> "$GITHUB_OUTPUT"
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
-      - name: Build with Gradle
-        run: ./gradlew buildGenericRelease
+
+      - name: Build signed arm64 release APK
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/ek-tap-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleGenericRelease \
+            -PnoSplits \
+            -PbuildNumber=${{ steps.build-number.outputs.value }} \
+            --no-configuration-cache
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ek-tap-apks
+          name: ek-tap-arm64-release-${{ github.run_number }}-${{ github.run_attempt }}
           path: app/build/outputs/apk/generic/release/*.apk
           if-no-files-found: error
+          retention-days: 20
