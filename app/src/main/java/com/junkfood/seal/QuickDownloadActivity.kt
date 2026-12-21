@@ -5,8 +5,16 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,19 +27,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.VideoFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
@@ -42,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -73,7 +80,13 @@ class QuickDownloadActivity : ComponentActivity() {
     private fun Intent.getSharedURL(): String? =
         when (action) {
             Intent.ACTION_VIEW -> dataString
-            Intent.ACTION_SEND -> getStringExtra(Intent.EXTRA_TEXT)?.let(::matchUrlFromSharedText)
+            Intent.ACTION_SEND -> {
+                val sharedText =
+                    getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+                        ?: clipData?.getItemAt(0)?.coerceToText(this@QuickDownloadActivity)?.toString()
+                        ?: dataString
+                sharedText?.let(::matchUrlFromSharedText)
+            }
             else -> null
         }
 
@@ -83,7 +96,7 @@ class QuickDownloadActivity : ComponentActivity() {
         intent.getSharedURL()?.let { sharedUrl.value = it }
     }
 
-    @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3WindowSizeClassApi::class)
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         intent.getSharedURL()?.let { sharedUrl.value = it }
@@ -93,6 +106,7 @@ class QuickDownloadActivity : ComponentActivity() {
         }
 
         viewModel = getViewModel()
+        enableEdgeToEdge()
         window.setBackgroundDrawable(ColorDrawable(0))
         window.setLayout(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -118,30 +132,55 @@ class QuickDownloadActivity : ComponentActivity() {
                     darkTheme = LocalDarkTheme.current.isDarkTheme(),
                     isHighContrastModeEnabled = LocalDarkTheme.current.isHighContrastModeEnabled,
                 ) {
-                    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-                    ModalBottomSheet(
-                        sheetState = sheetState,
-                        onDismissRequest = { finish() },
-                    ) {
-                        QuickDownloadSheet(
-                            url = url,
-                            state = previewState,
-                            onRetry = { viewModel.previewUrl(url, preferences) },
-                            onDownload = { info, formats ->
-                                downloader.enqueue(
-                                    TaskFactory.createWithConfigurations(
-                                        videoInfo = info,
-                                        formatList = formats,
-                                        videoClips = emptyList(),
-                                        splitByChapter = false,
-                                        newTitle = "",
-                                        selectedSubtitles = emptyList(),
-                                        selectedAutoCaptions = emptyList(),
-                                    )
-                                )
-                                finish()
-                            },
+                    BackHandler { finish() }
+                    var showSheet by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) { showSheet = true }
+                    Box(Modifier.fillMaxSize()) {
+                        Box(
+                            Modifier.fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.38f))
+                                .clickable(onClick = { finish() })
                         )
+                        AnimatedVisibility(
+                            visible = showSheet,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                            enter =
+                                slideInVertically(
+                                    animationSpec = tween(180),
+                                    initialOffsetY = { it },
+                                ) + fadeIn(animationSpec = tween(120)),
+                        ) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().navigationBarsPadding(),
+                                shape =
+                                    RoundedCornerShape(
+                                        topStart = 24.dp,
+                                        topEnd = 24.dp,
+                                    ),
+                                color = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 3.dp,
+                            ) {
+                                QuickDownloadSheet(
+                                    url = url,
+                                    state = previewState,
+                                    onRetry = { viewModel.previewUrl(url, preferences) },
+                                    onDownload = { info, formats ->
+                                        downloader.enqueue(
+                                            TaskFactory.createWithConfigurations(
+                                                videoInfo = info,
+                                                formatList = formats,
+                                                videoClips = emptyList(),
+                                                splitByChapter = false,
+                                                newTitle = "",
+                                                selectedSubtitles = emptyList(),
+                                                selectedAutoCaptions = emptyList(),
+                                            )
+                                        )
+                                        finish()
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
