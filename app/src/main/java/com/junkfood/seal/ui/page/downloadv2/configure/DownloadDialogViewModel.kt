@@ -21,6 +21,13 @@ private const val TAG = "DownloadDialogViewModel"
 
 class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel() {
 
+    data class PreviewState(
+        val url: String = "",
+        val info: VideoInfo? = null,
+        val error: Throwable? = null,
+        val loading: Boolean = false,
+    )
+
     sealed interface SelectionState {
         data object Idle : SelectionState
 
@@ -84,10 +91,15 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
     private val mSheetStateFlow: MutableStateFlow<SheetState> =
         MutableStateFlow(SheetState.InputUrl)
     private val mSheetValueFlow: MutableStateFlow<SheetValue> = MutableStateFlow(SheetValue.Hidden)
+    private val mSharedUrlFlow = MutableStateFlow<String?>(null)
+    private val mPreviewStateFlow = MutableStateFlow(PreviewState())
+    private var previewJob: Job? = null
 
     val selectionStateFlow = mSelectionStateFlow.asStateFlow()
     val sheetStateFlow = mSheetStateFlow.asStateFlow()
     val sheetValueFlow = mSheetValueFlow.asStateFlow()
+    val sharedUrlFlow = mSharedUrlFlow.asStateFlow()
+    val previewStateFlow = mPreviewStateFlow.asStateFlow()
 
     private val sheetState
         get() = sheetStateFlow.value
@@ -106,6 +118,42 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                 Action.Reset -> resetSelectionState()
             }
         }
+    }
+
+    fun setSharedUrl(url: String) {
+        mSharedUrlFlow.value = url
+    }
+
+    fun clearSharedUrl() {
+        mSharedUrlFlow.value = null
+    }
+
+    fun previewUrl(url: String, preferences: DownloadUtil.DownloadPreferences) {
+        previewJob?.cancel()
+        mPreviewStateFlow.value = PreviewState(url = url, loading = true)
+        previewJob =
+            viewModelScope.launch(Dispatchers.IO) {
+                val result =
+                    DownloadUtil.fetchVideoInfoFromUrl(
+                        url = url,
+                        preferences = preferences,
+                        taskKey = "EkTapPreview_${url.hashCode()}",
+                    )
+                withContext(Dispatchers.Main) {
+                    if (mPreviewStateFlow.value.url == url) {
+                        mPreviewStateFlow.value =
+                            result.fold(
+                                onSuccess = { PreviewState(url = url, info = it) },
+                                onFailure = { PreviewState(url = url, error = it) },
+                            )
+                    }
+                }
+            }
+    }
+
+    fun clearPreview() {
+        previewJob?.cancel()
+        mPreviewStateFlow.value = PreviewState()
     }
 
     private fun proceedWithUrls(action: Action.ProceedWithURLs) {

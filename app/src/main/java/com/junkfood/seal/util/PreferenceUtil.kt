@@ -5,7 +5,6 @@ import androidx.annotation.DeprecatedSinceApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import com.google.android.material.color.DynamicColors
 import com.junkfood.seal.App
 import com.junkfood.seal.App.Companion.applicationScope
 import com.junkfood.seal.App.Companion.context
@@ -47,6 +46,7 @@ const val AUDIO_FORMAT = "audio_format_preferred"
 const val AUDIO_QUALITY = "audio_quality"
 const val VIDEO_FORMAT = "video_format"
 const val VIDEO_QUALITY = "quality"
+const val REFRESH_RATE = "refresh_rate"
 
 const val FORMAT_SORTING = "format_sorting"
 const val SORTING_FIELDS = "sorting_fields"
@@ -230,6 +230,7 @@ private val IntPreferenceDefaults =
         WELCOME_DIALOG to 1,
         AUDIO_CONVERSION_FORMAT to NOT_SPECIFIED,
         VIDEO_QUALITY to NOT_SPECIFIED,
+        REFRESH_RATE to 0,
         VIDEO_FORMAT to FORMAT_QUALITY,
         UPDATE_CHANNEL to STABLE,
         SHOW_SPONSOR_MSG to 0,
@@ -392,7 +393,7 @@ object PreferenceUtil {
                     isHighContrastModeEnabled = kv.decodeBool(HIGH_CONTRAST, false),
                 ),
                 isDynamicColorEnabled =
-                    kv.decodeBool(DYNAMIC_COLOR, DynamicColors.isDynamicColorAvailable()),
+                    kv.decodeBool(DYNAMIC_COLOR, false),
                 seedColor = kv.decodeInt(THEME_COLOR, DEFAULT_SEED_COLOR),
                 paletteStyleIndex = kv.decodeInt(PALETTE_STYLE, 0),
             )

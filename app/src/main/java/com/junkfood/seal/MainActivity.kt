@@ -15,6 +15,8 @@ import com.junkfood.seal.ui.page.AppEntry
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel
 import com.junkfood.seal.ui.theme.SealTheme
 import com.junkfood.seal.util.PreferenceUtil
+import com.junkfood.seal.util.PreferenceUtil.getInt
+import com.junkfood.seal.util.REFRESH_RATE
 import com.junkfood.seal.util.matchUrlFromSharedText
 import com.junkfood.seal.util.setLanguage
 import kotlinx.coroutines.runBlocking
@@ -32,6 +34,8 @@ class MainActivity : AppCompatActivity() {
             runBlocking { setLanguage(PreferenceUtil.getLocaleFromPreference()) }
         }
         enableEdgeToEdge()
+        window.attributes =
+            window.attributes.apply { preferredRefreshRate = REFRESH_RATE.getInt().toFloat() }
 
         context = this.baseContext
         setContent {
@@ -47,14 +51,13 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        intent.getSharedURL()?.let(dialogViewModel::setSharedUrl)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val url = intent.getSharedURL()
-        if (url != null) {
-            dialogViewModel.postAction(DownloadDialogViewModel.Action.ShowSheet(listOf(url)))
-        }
+        setIntent(intent)
+        intent.getSharedURL()?.let(dialogViewModel::setSharedUrl)
     }
 
     private fun Intent.getSharedURL(): String? {

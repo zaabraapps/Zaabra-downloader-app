@@ -8,12 +8,15 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AudioFile
@@ -23,6 +26,7 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SettingsApplications
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.SignalCellular4Bar
 import androidx.compose.material.icons.rounded.SignalWifi4Bar
 import androidx.compose.material.icons.rounded.Terminal
@@ -30,22 +34,27 @@ import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material.icons.rounded.ViewComfy
 import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import com.junkfood.seal.App
 import com.junkfood.seal.R
 import com.junkfood.seal.ui.common.Route
@@ -55,14 +64,41 @@ import com.junkfood.seal.ui.component.PreferencesHintCard
 import com.junkfood.seal.ui.component.SettingItem
 import com.junkfood.seal.util.EXTRACT_AUDIO
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
+import com.junkfood.seal.util.PreferenceUtil.getInt
 import com.junkfood.seal.util.PreferenceUtil.updateInt
+import com.junkfood.seal.util.REFRESH_RATE
 import com.junkfood.seal.util.SHOW_SPONSOR_MSG
+import kotlin.math.roundToInt
 
 @SuppressLint("BatteryLife")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsPage(onNavigateBack: () -> Unit, onNavigateTo: (String) -> Unit) {
     val context = LocalContext.current
+    @Suppress("DEPRECATION")
+    val displayModes =
+        remember(context) {
+            (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager)
+                .defaultDisplay
+                .supportedModes
+                .filter { mode -> mode.refreshRate.roundToInt() in listOf(60, 90, 120, 144) }
+                .distinctBy { mode -> mode.refreshRate.roundToInt() }
+        }
+    val supportedRates = displayModes.map { it.refreshRate.roundToInt() }.sorted()
+    var refreshRate by
+        remember(supportedRates) {
+            mutableIntStateOf(REFRESH_RATE.getInt().takeIf { it == 0 || it in supportedRates } ?: 0)
+        }
+    var showRefreshRateDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(refreshRate) {
+        val requestedRate =
+            displayModes.firstOrNull { it.refreshRate.roundToInt() == refreshRate }?.refreshRate
+                ?: 0f
+        (context as? ComponentActivity)?.window?.let { window ->
+            window.attributes = window.attributes.apply { preferredRefreshRate = requestedRate }
+        }
+        REFRESH_RATE.updateInt(refreshRate)
+    }
     val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     var showBatteryHint by remember {
         mutableStateOf(
@@ -165,6 +201,17 @@ fun SettingsPage(onNavigateBack: () -> Unit, onNavigateTo: (String) -> Unit) {
             }
             item {
                 SettingItem(
+                    title = stringResource(R.string.refresh_rate),
+                    description =
+                        if (refreshRate == 0) stringResource(R.string.refresh_rate_auto)
+                        else "$refreshRate Hz",
+                    icon = Icons.Rounded.Smartphone,
+                ) {
+                    showRefreshRateDialog = true
+                }
+            }
+            item {
+                SettingItem(
                     title = stringResource(id = R.string.download_directory),
                     description = stringResource(id = R.string.download_directory_desc),
                     icon = Icons.Rounded.Folder,
@@ -240,6 +287,50 @@ fun SettingsPage(onNavigateBack: () -> Unit, onNavigateTo: (String) -> Unit) {
                     onNavigateTo(Route.ABOUT)
                 }
             }
+        }
+        if (showRefreshRateDialog) {
+            AlertDialog(
+                onDismissRequest = { showRefreshRateDialog = false },
+                title = { Text(stringResource(R.string.refresh_rate_title)) },
+                text = {
+                    Column {
+                        TextButton(
+                            onClick = {
+                                refreshRate = 0
+                                showRefreshRateDialog = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.refresh_rate_auto),
+                                modifier = Modifier.fillMaxWidth(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        supportedRates.forEach { rate ->
+                            TextButton(
+                                onClick = {
+                                    refreshRate = rate
+                                    showRefreshRateDialog = false
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = "$rate Hz",
+                                    modifier = Modifier.fillMaxWidth(),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showRefreshRateDialog = false }) {
+                        Text(stringResource(R.string.dismiss))
+                    }
+                },
+            )
         }
     }
 }

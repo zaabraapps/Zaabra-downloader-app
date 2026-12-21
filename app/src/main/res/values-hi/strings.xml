@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="ektap_heading">जब चाहें तैयार</string>
+    <string name="ektap_subtitle">लिंक पेस्ट करें और एक टैप में सेव करें।</string>
+    <string name="paste_link_heading">वीडियो लिंक पेस्ट करें</string>
+    <string name="paste_link_hint">किसी समर्थित साइट का लिंक पेस्ट करें</string>
+    <string name="paste_copied_link">कॉपी किया गया लिंक पेस्ट करें</string>
+    <string name="recent_downloads">हाल के डाउनलोड</string>
+    <string name="see_all">सभी देखें</string>
+    <string name="play">चलाएं</string>
+    <string name="retry">फिर से कोशिश करें</string>
+    <string name="refresh_rate">रिफ्रेश रेट</string>
+    <string name="refresh_rate_desc">समर्थित डिस्प्ले रिफ्रेश रेट चुनें</string>
+    <string name="refresh_rate_auto">ऑटो</string>
+    <string name="refresh_rate_title">रिफ्रेश रेट</string>
     <string name="video_directory">वीडियो फ़ोल्डर</string>
     <string name="extract_audio">ऑडियो के रूप में सहेजें</string>
     <string name="create_thumbnail">थंबनेल सहेजें</string>

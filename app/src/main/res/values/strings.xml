@@ -1,5 +1,18 @@
 <resources>
-    <string name="app_name" translatable="false">Seal</string>
+    <string name="app_name" translatable="false">Ek Tap</string>
+    <string name="ektap_heading">Ready when you are</string>
+    <string name="ektap_subtitle">Paste a link and save it in one tap.</string>
+    <string name="paste_link_heading">Paste a video link</string>
+    <string name="paste_link_hint">Paste a link from any supported site</string>
+    <string name="paste_copied_link">Paste copied link</string>
+    <string name="recent_downloads">Recent downloads</string>
+    <string name="see_all">See all</string>
+    <string name="play">Play</string>
+    <string name="retry">Retry</string>
+    <string name="refresh_rate">Refresh rate</string>
+    <string name="refresh_rate_desc">Choose a supported display refresh rate</string>
+    <string name="refresh_rate_auto">Auto</string>
+    <string name="refresh_rate_title">Refresh rate</string>
     <string name="video_directory">Video folder</string>
     <string name="extract_audio">Save as audio</string>
     <string name="create_thumbnail">Save thumbnail</string>
