@@ -94,6 +94,10 @@ data class Task(
             DownloadState, Restartable
 
         @Serializable
+        data class Paused(override val action: RestartableAction, val progress: Float? = null) :
+            DownloadState, Restartable
+
+        @Serializable
         data class Error(
             @Transient val throwable: Throwable = Throwable(),
             override val action: RestartableAction,
@@ -109,6 +113,7 @@ data class Task(
             get() =
                 when (this) {
                     is Canceled -> 4
+                    is Paused -> 4
                     is Error -> 5
                     is Completed -> 6
                     Idle -> 3

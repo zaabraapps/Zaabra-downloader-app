@@ -18,6 +18,8 @@ import com.junkfood.seal.NotificationActionReceiver
 import com.junkfood.seal.NotificationActionReceiver.Companion.ACTION_CANCEL_TASK
 import com.junkfood.seal.NotificationActionReceiver.Companion.ACTION_ERROR_REPORT
 import com.junkfood.seal.NotificationActionReceiver.Companion.ACTION_KEY
+import com.junkfood.seal.NotificationActionReceiver.Companion.ACTION_PAUSE_TASK
+import com.junkfood.seal.NotificationActionReceiver.Companion.ACTION_RESUME_TASK
 import com.junkfood.seal.NotificationActionReceiver.Companion.ERROR_REPORT_KEY
 import com.junkfood.seal.NotificationActionReceiver.Companion.NOTIFICATION_ID_KEY
 import com.junkfood.seal.NotificationActionReceiver.Companion.TASK_ID_KEY
@@ -74,21 +76,6 @@ object NotificationUtil {
         text: String? = null,
     ) {
         if (!NOTIFICATION.getBoolean()) return
-        val pendingIntent =
-            taskId?.let {
-                Intent(context.applicationContext, NotificationActionReceiver::class.java)
-                    .putExtra(TASK_ID_KEY, taskId)
-                    .putExtra(NOTIFICATION_ID_KEY, notificationId)
-                    .putExtra(ACTION_KEY, ACTION_CANCEL_TASK)
-                    .run {
-                        PendingIntent.getBroadcast(
-                            context.applicationContext,
-                            notificationId,
-                            this,
-                            PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE,
-                        )
-                    }
-            }
 
         NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_seal)
@@ -98,12 +85,67 @@ object NotificationUtil {
             .setOnlyAlertOnce(true)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .run {
-                pendingIntent?.let {
-                    addAction(R.drawable.outline_cancel_24, context.getString(R.string.cancel), it)
+                taskId?.let {
+                    addAction(
+                        android.R.drawable.ic_media_pause,
+                        context.getString(R.string.pause),
+                        taskActionPendingIntent(taskId, notificationId, ACTION_PAUSE_TASK),
+                    )
+                    addAction(
+                        R.drawable.outline_cancel_24,
+                        context.getString(R.string.cancel),
+                        taskActionPendingIntent(taskId, notificationId, ACTION_CANCEL_TASK),
+                    )
                 }
                 notificationManager.notify(notificationId, build())
             }
     }
+
+    fun notifyPaused(
+        title: String,
+        notificationId: Int,
+        taskId: String,
+        progress: Float?,
+    ) {
+        if (!NOTIFICATION.getBoolean()) return
+        NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_seal)
+            .setContentTitle(title)
+            .setContentText(context.getString(R.string.pause))
+            .setProgress(PROGRESS_MAX, ((progress ?: 0f) * PROGRESS_MAX).toInt(), progress == null)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(
+                android.R.drawable.ic_media_play,
+                context.getString(R.string.resume),
+                taskActionPendingIntent(taskId, notificationId, ACTION_RESUME_TASK),
+            )
+            .addAction(
+                R.drawable.outline_cancel_24,
+                context.getString(R.string.cancel),
+                taskActionPendingIntent(taskId, notificationId, ACTION_CANCEL_TASK),
+            )
+            .run { notificationManager.notify(notificationId, build()) }
+    }
+
+    private fun taskActionPendingIntent(
+        taskId: String,
+        notificationId: Int,
+        action: Int,
+    ): PendingIntent =
+        Intent(context.applicationContext, NotificationActionReceiver::class.java)
+            .setAction("${context.packageName}.notification.$action")
+            .putExtra(TASK_ID_KEY, taskId)
+            .putExtra(NOTIFICATION_ID_KEY, notificationId)
+            .putExtra(ACTION_KEY, action)
+            .let {
+                PendingIntent.getBroadcast(
+                    context.applicationContext,
+                    notificationId,
+                    it,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            }
 
     fun finishNotification(
         notificationId: Int = DEFAULT_NOTIFICATION_ID,

@@ -48,6 +48,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
@@ -96,8 +97,12 @@ import com.junkfood.seal.download.Task.DownloadState.Completed
 import com.junkfood.seal.download.Task.DownloadState.Error
 import com.junkfood.seal.download.Task.DownloadState.FetchingInfo
 import com.junkfood.seal.download.Task.DownloadState.Idle
+import com.junkfood.seal.download.Task.DownloadState.Paused
 import com.junkfood.seal.download.Task.DownloadState.ReadyWithInfo
 import com.junkfood.seal.download.Task.DownloadState.Running
+import com.junkfood.seal.ui.component.ConfirmButton
+import com.junkfood.seal.ui.component.DismissButton
+import com.junkfood.seal.ui.component.SealDialog
 import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
 import com.junkfood.seal.ui.common.LocalDarkTheme
 import com.junkfood.seal.ui.common.LocalFixedColorRoles
@@ -117,7 +122,10 @@ import com.junkfood.seal.ui.svg.DynamicColorImageVectors
 import com.junkfood.seal.ui.svg.drawablevectors.download
 import com.junkfood.seal.ui.theme.SealTheme
 import com.junkfood.seal.util.DownloadUtil
+import com.junkfood.seal.util.DatabaseUtil
 import com.junkfood.seal.util.FileUtil
+import com.junkfood.seal.util.FileUtil.getFileName
+import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.getErrorReport
 import com.junkfood.seal.util.makeToast
 import kotlinx.coroutines.CoroutineScope
@@ -126,6 +134,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 private const val TAG = "DownloadPageV2"
@@ -185,9 +194,13 @@ sealed interface UiAction {
 
     data object Cancel : UiAction
 
+    data object Pause : UiAction
+
     data object Delete : UiAction
 
     data object Resume : UiAction
+
+    data class RenameFile(val filePath: String) : UiAction
 
     data class CopyErrorReport(val throwable: Throwable) : UiAction
 }
@@ -205,6 +218,9 @@ fun DownloadPageV2(
     val scope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
+    var pendingDelete by remember { mutableStateOf<Task?>(null) }
+    var pendingRename by remember { mutableStateOf<Pair<Task, String>?>(null) }
+    var renameText by remember { mutableStateOf("") }
 
     DownloadPageImplV2(
         modifier = modifier,
@@ -218,8 +234,29 @@ fun DownloadPageV2(
         view.slightHapticFeedback()
         when (action) {
             UiAction.Cancel -> downloader.cancel(task)
-            UiAction.Delete -> downloader.remove(task)
-            UiAction.Resume -> downloader.restart(task)
+            UiAction.Pause -> {
+                if (downloader.pause(task)) {
+                    val paused = downloader.getTaskStateMap()[task]?.downloadState as? Paused
+                    if (paused != null) {
+                        val title = downloader.getTaskStateMap()[task]?.viewState?.title.orEmpty()
+                        NotificationUtil.notifyPaused(
+                            title = title,
+                            notificationId = task.id.hashCode(),
+                            taskId = task.id,
+                            progress = paused.progress,
+                        )
+                    }
+                }
+            }
+            UiAction.Delete -> pendingDelete = task
+            UiAction.Resume -> {
+                downloader.restart(task)
+                NotificationUtil.cancelNotification(task.id.hashCode())
+            }
+            is UiAction.RenameFile -> {
+                pendingRename = task to action.filePath
+                renameText = action.filePath.getFileName()
+            }
             is UiAction.CopyErrorReport -> {
                 clipboardManager.setText(
                     AnnotatedString(getErrorReport(action.throwable, task.url))
@@ -295,6 +332,82 @@ fun DownloadPageV2(
         }
 
         DownloadDialogViewModel.SelectionState.Idle -> {}
+    }
+
+    pendingDelete?.let { task ->
+        val completedPath =
+            (downloader.getTaskStateMap()[task]?.downloadState as? Completed)?.filePath
+        SealDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(stringResource(R.string.delete_info)) },
+            text = { Text(stringResource(R.string.delete_download_confirmation)) },
+            confirmButton = {
+                ConfirmButton(text = stringResource(R.string.delete_file)) {
+                    pendingDelete = null
+                    scope.launch {
+                        val result =
+                            completedPath?.let {
+                                withContext(Dispatchers.IO) {
+                                    DatabaseUtil.deleteDownloadByPath(it, deleteFile = true)
+                                }
+                            }
+                        if (result?.isFailure == true) {
+                            context.makeToast(R.string.file_operation_failed)
+                            return@launch
+                        }
+                        downloader.cancel(task)
+                        downloader.remove(task)
+                    }
+                }
+            },
+            dismissButton = { DismissButton { pendingDelete = null } },
+        )
+    }
+
+    pendingRename?.let { (task, path) ->
+        SealDialog(
+            onDismissRequest = { pendingRename = null },
+            title = { Text(stringResource(R.string.rename)) },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    label = { Text(stringResource(R.string.rename_file_prompt)) },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                ConfirmButton(
+                    text = stringResource(R.string.rename),
+                    enabled = renameText.isNotBlank(),
+                ) {
+                    val requestedName = renameText
+                    pendingRename = null
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { FileUtil.renameFile(path, requestedName) }
+                        result.fold(
+                            onSuccess = { newPath ->
+                                val newTitle = newPath.getFileName()
+                                val dbResult =
+                                    withContext(Dispatchers.IO) {
+                                        DatabaseUtil.renameDownload(
+                                            oldPath = path,
+                                            newPath = newPath,
+                                            title = newTitle,
+                                        )
+                                    }
+                                downloader.updateCompletedFilePath(task, newPath, newTitle)
+                                if (dbResult.isFailure) {
+                                    context.makeToast(R.string.file_operation_failed)
+                                }
+                            },
+                            onFailure = { context.makeToast(R.string.file_operation_failed) },
+                        )
+                    }
+                }
+            },
+            dismissButton = { DismissButton { pendingRename = null } },
+        )
     }
 }
 
@@ -754,6 +867,7 @@ internal class DownloadPageV2Test {
                                 val newDownloadState =
                                     when (state.downloadState) {
                                         is Canceled -> Idle
+                                        is Paused -> Idle
                                         is Completed -> Idle
                                         is Error -> Idle
                                         is FetchingInfo -> ReadyWithInfo
@@ -785,7 +899,13 @@ internal class DownloadPageV2Test {
                 return false
             }
 
+            override fun pause(task: Task): Boolean {
+                return false
+            }
+
             override fun restart(task: Task) {}
+
+            override fun updateCompletedFilePath(task: Task, filePath: String, title: String) {}
 
             override fun enqueue(task: Task) {}
 

@@ -68,6 +68,17 @@ object DatabaseUtil {
 
     suspend fun deleteInfoById(id: Int) = dao.deleteInfoById(id)
 
+    suspend fun deleteDownloadByPath(path: String, deleteFile: Boolean): Result<Unit> =
+        runCatching {
+            if (deleteFile) {
+                check(FileUtil.deleteFile(path).getOrThrow()) { "Could not delete the file" }
+            }
+            dao.deleteInfoByPath(path)
+        }
+
+    suspend fun renameDownload(oldPath: String, newPath: String, title: String) =
+        runCatching { dao.renameInfoByPath(oldPath, newPath, title) }
+
     suspend fun insertTemplate(commandTemplate: CommandTemplate) =
         dao.insertTemplate(commandTemplate)
 

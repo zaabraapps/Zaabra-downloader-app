@@ -66,6 +66,7 @@ import com.junkfood.seal.download.Task.DownloadState.Completed
 import com.junkfood.seal.download.Task.DownloadState.Error
 import com.junkfood.seal.download.Task.DownloadState.FetchingInfo
 import com.junkfood.seal.download.Task.DownloadState.Idle
+import com.junkfood.seal.download.Task.DownloadState.Paused
 import com.junkfood.seal.download.Task.DownloadState.ReadyWithInfo
 import com.junkfood.seal.download.Task.DownloadState.Running
 import com.junkfood.seal.download.Task.RestartableAction
@@ -411,6 +412,7 @@ fun ListItemStateText(
         val text =
             when (downloadState) {
                 is Canceled -> stringResource(R.string.status_canceled)
+                is Paused -> stringResource(R.string.pause)
                 is Completed -> stringResource(R.string.status_downloaded)
                 is Error -> stringResource(R.string.status_error)
                 is FetchingInfo -> stringResource(R.string.status_fetching_video_info)
@@ -430,6 +432,14 @@ fun ListItemStateText(
                 is Canceled -> {
                     Icon(
                         imageVector = Icons.Outlined.Cancel,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = sizeModifier,
+                    )
+                }
+                is Paused -> {
+                    Icon(
+                        imageVector = Icons.Rounded.Pause,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = sizeModifier,
@@ -491,6 +501,7 @@ private fun CardItemStateText(modifier: Modifier = Modifier, downloadState: Task
     val text =
         when (downloadState) {
             is Canceled -> R.string.status_canceled
+            is Paused -> R.string.pause
             is Completed -> R.string.status_downloaded
             is Error -> R.string.status_error
             is FetchingInfo -> R.string.status_fetching_video_info
@@ -532,6 +543,11 @@ fun ActionButton(
                 onActionPost(UiAction.Resume)
             }
         }
+        is Paused -> {
+            ResumeButton(modifier = modifier, downloadState.progress) {
+                onActionPost(UiAction.Resume)
+            }
+        }
         is Completed -> {
             PlayVideoButton(modifier = modifier) {
                 onActionPost(UiAction.OpenFile(downloadState.filePath))
@@ -544,7 +560,7 @@ fun ActionButton(
         }
         is Running -> {
             ProgressButton(modifier = modifier, progress = downloadState.progress) {
-                onActionPost(UiAction.Cancel)
+                onActionPost(UiAction.Pause)
             }
         }
     }
@@ -563,7 +579,7 @@ private fun ResumeButton(
                 .size(IconButtonSize)
                 .clip(CircleShape)
                 .drawBehind { drawCircle(background) }
-                .clickable(onClickLabel = stringResource(R.string.cancel), onClick = onClick)
+                .clickable(onClickLabel = stringResource(R.string.resume), onClick = onClick)
     ) {
         if (progress != null) {
             CircularProgressIndicator(
@@ -593,7 +609,7 @@ fun RestartButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
                 .size(IconButtonSize)
                 .clip(CircleShape)
                 .drawBehind { drawCircle(background) }
-                .clickable(onClickLabel = stringResource(R.string.cancel), onClick = onClick)
+                .clickable(onClickLabel = stringResource(R.string.retry), onClick = onClick)
     ) {
         Icon(
             imageVector = Icons.Rounded.RestartAlt,
@@ -639,7 +655,7 @@ private fun ProgressButton(modifier: Modifier = Modifier, progress: Float, onCli
                 .size(IconButtonSize)
                 .clip(CircleShape)
                 .drawBehind { drawCircle(background) }
-                .clickable(onClickLabel = stringResource(R.string.cancel), onClick = onClick)
+                .clickable(onClickLabel = stringResource(R.string.pause), onClick = onClick)
     ) {
         if (progress < 0) {
             CircularProgressIndicator(

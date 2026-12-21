@@ -9,11 +9,11 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import com.junkfood.seal.App
 import com.junkfood.seal.R
 import com.junkfood.seal.download.Task.DownloadState
-import com.junkfood.seal.download.Task.DownloadState.Canceled
 import com.junkfood.seal.download.Task.DownloadState.Completed
 import com.junkfood.seal.download.Task.DownloadState.Error
 import com.junkfood.seal.download.Task.DownloadState.FetchingInfo
 import com.junkfood.seal.download.Task.DownloadState.Idle
+import com.junkfood.seal.download.Task.DownloadState.Paused
 import com.junkfood.seal.download.Task.DownloadState.ReadyWithInfo
 import com.junkfood.seal.download.Task.DownloadState.Running
 import com.junkfood.seal.download.Task.RestartableAction.Download
@@ -47,11 +47,15 @@ interface DownloaderV2 {
 
     fun cancel(task: Task): Boolean
 
+    fun pause(task: Task): Boolean
+
     fun cancel(taskId: String): Boolean {
         return getTaskStateMap().keys.find { it.id == taskId }?.let { cancel(it) } ?: false
     }
 
     fun restart(task: Task)
+
+    fun updateCompletedFilePath(task: Task, filePath: String, title: String)
 
     /** Enqueue a [Task] with an empty [Task.State] */
     fun enqueue(task: Task)
@@ -75,7 +79,13 @@ internal object FakeDownloaderV2 : DownloaderV2 {
         return false
     }
 
+    override fun pause(task: Task): Boolean {
+        return false
+    }
+
     override fun restart(task: Task) {}
+
+    override fun updateCompletedFilePath(task: Task, filePath: String, title: String) {}
 
     override fun enqueue(task: Task) {}
 
@@ -88,7 +98,6 @@ internal object FakeDownloaderV2 : DownloaderV2 {
 
 /**
  * TODO:
- *     - Notification
  *     - Custom commands
  *     - States for ViewModels
  */
@@ -131,14 +140,14 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         when (preState) {
                             is FetchingInfo,
                             Idle -> {
-                                Canceled(action = FetchInfo)
+                                Paused(action = FetchInfo)
                             }
                             is Running -> {
-                                Canceled(action = Download, progress = preState.progress)
+                                Paused(action = Download, progress = preState.progress)
                             }
 
                             ReadyWithInfo -> {
-                                Canceled(action = Download, progress = null)
+                                Paused(action = Download, progress = null)
                             }
                             else -> {
                                 preState
@@ -179,10 +188,23 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
         return false
     }
 
-    override fun cancel(task: Task): Boolean = task.cancelImpl()
+    override fun cancel(task: Task): Boolean = task.stopImpl(paused = false)
+
+    override fun pause(task: Task): Boolean = task.stopImpl(paused = true)
 
     override fun restart(task: Task) {
         task.restartImpl()
+    }
+
+    override fun updateCompletedFilePath(task: Task, filePath: String, title: String) {
+        val state = taskStateMap[task] ?: return
+        if (state.downloadState is Completed) {
+            taskStateMap[task] =
+                state.copy(
+                    downloadState = Completed(filePath),
+                    viewState = state.viewState.copy(title = title),
+                )
+        }
     }
 
     private var Task.state: Task.State
@@ -349,7 +371,7 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
             .also { job -> downloadState = Running(job = job, taskId = id) }
     }
 
-    private fun Task.cancelImpl(): Boolean {
+    private fun Task.stopImpl(paused: Boolean): Boolean {
         when (val preState = downloadState) {
             is DownloadState.Cancelable -> {
                 val res = YoutubeDL.destroyProcessById(preState.taskId)
@@ -358,15 +380,20 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                     val progress = if (preState is Running) preState.progress else null
                     NotificationUtil.cancelNotification(notificationId)
                     downloadState =
-                        DownloadState.Canceled(action = preState.action, progress = progress)
+                        if (paused) DownloadState.Paused(preState.action, progress)
+                        else DownloadState.Canceled(preState.action, progress)
                 }
                 return res
             }
             Idle -> {
-                downloadState = DownloadState.Canceled(action = FetchInfo)
+                downloadState =
+                    if (paused) DownloadState.Paused(action = FetchInfo)
+                    else DownloadState.Canceled(action = FetchInfo)
             }
             ReadyWithInfo -> {
-                downloadState = DownloadState.Canceled(action = Download)
+                downloadState =
+                    if (paused) DownloadState.Paused(action = Download)
+                    else DownloadState.Canceled(action = Download)
             }
 
             else -> {

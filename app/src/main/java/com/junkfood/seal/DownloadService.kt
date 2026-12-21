@@ -12,7 +12,7 @@ import com.junkfood.seal.util.NotificationUtil.SERVICE_NOTIFICATION_ID
 
 private const val TAG = "DownloadService"
 
-/** This `Service` does nothing */
+/** Keeps active downloads running as a foreground service. */
 class DownloadService : Service() {
 
     override fun onBind(intent: Intent): IBinder {

@@ -9,6 +9,12 @@
     <string name="see_all">See all</string>
     <string name="play">Play</string>
     <string name="retry">Retry</string>
+    <string name="pause">Pause</string>
+    <string name="details">Details</string>
+    <string name="no_formats_available">No formats are available for this link.</string>
+    <string name="delete_download_confirmation">Delete this download and its file?</string>
+    <string name="rename_file_prompt">Enter a new file name</string>
+    <string name="file_operation_failed">Could not complete the file operation.</string>
     <string name="refresh_rate">Refresh rate</string>
     <string name="refresh_rate_desc">Choose a supported display refresh rate</string>
     <string name="refresh_rate_auto">Auto</string>
@@ -146,7 +152,7 @@
     <string name="permission_issue_desc">Directories outside Download/ and Documents/ are not supported</string>
     <string name="battery_configuration">Battery configuration</string>
     <string name="battery_configuration_desc">Ignore battery optimization for this app to download in the background</string>
-    <string name="service_title">Seal is downloading…</string>
+    <string name="service_title">Ek Tap is downloading…</string>
     <string name="unknown_error">Unknown error</string>
     <string name="translate">Translate</string>
     <string name="translate_desc">Help translate this app on Hosted Weblate</string>
