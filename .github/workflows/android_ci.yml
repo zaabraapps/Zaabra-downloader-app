@@ -43,16 +43,6 @@ jobs:
           [[ -n "$KEY_ALIAS" ]] || { echo "::error::Missing required signing secret KEY_ALIAS"; exit 1; }
           [[ -n "$KEY_PASSWORD" ]] || { echo "::error::Missing required signing secret KEY_PASSWORD"; exit 1; }
 
-      - name: Prepare release keystore
-        shell: bash
-        env:
-          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEY }}
-        run: |
-          set -euo pipefail
-          umask 077
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/ek-tap-release.jks"
-          test -s "$RUNNER_TEMP/ek-tap-release.jks"
-
       - name: Calculate build number
         id: build-number
         shell: bash
@@ -70,12 +60,7 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build signed arm64 release APK
-        env:
-          KEYSTORE_FILE: ${{ runner.temp }}/ek-tap-release.jks
-          KEYSTORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      - name: Build arm64 release APK
         run: |
           ./gradlew :app:assembleGenericRelease \
             -PnoSplits \
@@ -83,11 +68,20 @@ jobs:
             -PbuildNumber=${{ steps.build-number.outputs.value }} \
             --no-configuration-cache
 
+      - name: Sign arm64 release APK
+        uses: ilharp/sign-android-release@nightly
+        with:
+          releaseDir: app/build/outputs/apk/generic/release
+          signingKey: ${{ secrets.SIGNING_KEY }}
+          keyAlias: ${{ secrets.ALIAS }}
+          keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
+          keyPassword: ${{ secrets.KEY_PASSWORD }}
+
       - name: Verify arm64-only APK and report size
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t apks < <(find app/build/outputs/apk/generic/release -maxdepth 1 -type f -name '*.apk' -print)
+          mapfile -t apks < <(find app/build/outputs/apk/generic/release -maxdepth 1 -type f -name '*-signed.apk' -print)
           if [[ "${#apks[@]}" -ne 1 ]]; then
             echo "::error::Expected exactly one release APK, found ${#apks[@]}"
             exit 1
@@ -106,6 +100,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ek-tap-arm64-release-${{ github.run_number }}-${{ github.run_attempt }}
-          path: app/build/outputs/apk/generic/release/*.apk
+          path: app/build/outputs/apk/generic/release/*-signed.apk
           if-no-files-found: error
           retention-days: 20
