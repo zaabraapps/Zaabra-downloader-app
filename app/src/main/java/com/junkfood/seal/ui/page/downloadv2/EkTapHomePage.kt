@@ -75,6 +75,7 @@ import com.junkfood.seal.util.PreferenceUtil
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
 import com.junkfood.seal.util.PreferenceUtil.updateInt
 import com.junkfood.seal.util.PreferenceUtil.updateBoolean
+import com.junkfood.seal.util.RES_360P
 import com.junkfood.seal.util.RES_1080P
 import com.junkfood.seal.util.RES_480P
 import com.junkfood.seal.util.RES_720P

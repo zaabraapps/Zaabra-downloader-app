@@ -387,12 +387,12 @@ fun LazyListScope.ActionButtons(
                 onActionPost(task, UiAction.Delete)
                 onDismissRequest()
             }
-            if (downloadState is Completed && !downloadState.filePath.isNullOrEmpty()) {
-                item(key = "RenameButton") {
-                    RenameButton(modifier = Modifier.animateItem()) {
-                        onActionPost(task, UiAction.RenameFile(downloadState.filePath))
-                        onDismissRequest()
-                    }
+        }
+        if (downloadState is Completed && !downloadState.filePath.isNullOrEmpty()) {
+            item(key = "RenameButton") {
+                RenameButton(modifier = Modifier.animateItem()) {
+                    onActionPost(task, UiAction.RenameFile(downloadState.filePath))
+                    onDismissRequest()
                 }
             }
         }
