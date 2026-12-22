@@ -77,7 +77,7 @@ android {
         minSdk = 24
         targetSdk = 35
         versionCode = buildVersionCode
-        check(versionCode >= currentVersionCode)
+        check(buildVersionCode >= currentVersionCode)
 
         versionName = baseVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
