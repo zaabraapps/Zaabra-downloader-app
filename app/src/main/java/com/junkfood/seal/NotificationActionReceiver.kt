@@ -7,6 +7,7 @@ import android.content.Intent
 import android.util.Log
 import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.download.DownloaderV2
+import com.junkfood.seal.download.Task
 import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.ToastUtil
 import com.yausername.youtubedl_android.YoutubeDL
@@ -22,6 +23,8 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
 
         const val ACTION_CANCEL_TASK = 0
         const val ACTION_ERROR_REPORT = 1
+        const val ACTION_PAUSE_TASK = 2
+        const val ACTION_RESUME_TASK = 3
 
         const val ACTION_KEY = PACKAGE_NAME_PREFIX + "action"
         const val TASK_ID_KEY = PACKAGE_NAME_PREFIX + "taskId"
@@ -41,6 +44,9 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
                 cancelTask(taskId, notificationId)
             }
 
+            ACTION_PAUSE_TASK -> pauseTask(intent.getStringExtra(TASK_ID_KEY), notificationId)
+            ACTION_RESUME_TASK -> resumeTask(intent.getStringExtra(TASK_ID_KEY), notificationId)
+
             ACTION_ERROR_REPORT -> {
                 val errorReport = intent.getStringExtra(ERROR_REPORT_KEY)
                 if (!errorReport.isNullOrEmpty()) copyErrorReport(errorReport, notificationId)
@@ -51,14 +57,36 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
     private fun cancelTask(taskId: String?, notificationId: Int) {
         if (taskId.isNullOrEmpty()) return
         NotificationUtil.cancelNotification(notificationId)
-        val res = downloader.cancel(taskId)
-        if (res) {
-            Log.d(TAG, "Task (id:$taskId) was killed.")
+        val task = downloader.getTaskStateMap().keys.find { it.id == taskId }
+        if (task != null) {
+            downloader.cancel(task)
+            downloader.remove(task)
+            Log.d(TAG, "Task (id:$taskId) was canceled.")
         } else {
-            // todo: reserved for custom commands
             YoutubeDL.destroyProcessById(taskId)
             Downloader.onProcessCanceled(taskId)
         }
+    }
+
+    private fun pauseTask(taskId: String?, notificationId: Int) {
+        val task = taskId?.let { id -> downloader.getTaskStateMap().keys.find { it.id == id } } ?: return
+        if (!downloader.pause(task)) return
+        val state = downloader.getTaskStateMap()[task] ?: return
+        val pausedState = state.downloadState as? Task.DownloadState.Paused ?: return
+        NotificationUtil.notifyPaused(
+            title = state.viewState.title,
+            notificationId = notificationId,
+            taskId = task.id,
+            progress = pausedState.progress,
+        )
+    }
+
+    private fun resumeTask(taskId: String?, notificationId: Int) {
+        val task = taskId?.let { id -> downloader.getTaskStateMap().keys.find { it.id == id } } ?: return
+        val state = downloader.getTaskStateMap()[task] ?: return
+        if (state.downloadState !is Task.DownloadState.Restartable) return
+        downloader.restart(task)
+        NotificationUtil.cancelNotification(notificationId)
     }
 
     private fun copyErrorReport(error: String, notificationId: Int) {

@@ -63,6 +63,7 @@ import com.junkfood.seal.download.Task.DownloadState.Completed
 import com.junkfood.seal.download.Task.DownloadState.Canceled
 import com.junkfood.seal.download.Task.DownloadState.Error
 import com.junkfood.seal.download.Task.DownloadState.FetchingInfo
+import com.junkfood.seal.download.Task.DownloadState.Paused
 import com.junkfood.seal.download.Task.DownloadState.ReadyWithInfo
 import com.junkfood.seal.download.Task.DownloadState.Running
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel
@@ -74,6 +75,7 @@ import com.junkfood.seal.util.PreferenceUtil
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
 import com.junkfood.seal.util.PreferenceUtil.updateInt
 import com.junkfood.seal.util.PreferenceUtil.updateBoolean
+import com.junkfood.seal.util.RES_360P
 import com.junkfood.seal.util.RES_1080P
 import com.junkfood.seal.util.RES_480P
 import com.junkfood.seal.util.RES_720P
@@ -384,6 +386,15 @@ fun EkTapHomePage(
                                     modifier = Modifier.fillMaxWidth().height(56.dp),
                                 ) {
                                     Text(stringResource(R.string.retry))
+                                }
+                            }
+                            is Paused -> {
+                                Text(stringResource(R.string.pause))
+                                Button(
+                                    onClick = { activeTask?.let(downloader::restart) },
+                                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                                ) {
+                                    Text(stringResource(R.string.resume))
                                 }
                             }
                             else -> {

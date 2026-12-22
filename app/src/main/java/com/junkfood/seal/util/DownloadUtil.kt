@@ -438,6 +438,7 @@ object DownloadUtil {
     ): YoutubeDLRequest =
         this.apply {
             downloadPreferences.run {
+                addOption("--continue")
                 addOption("--add-metadata")
                 addOption("--no-embed-info-json")
                 if (formatIdString.isNotEmpty()) {
@@ -563,6 +564,7 @@ object DownloadUtil {
     ): YoutubeDLRequest =
         this.apply {
             with(preferences) {
+                addOption("--continue")
                 addOption("-x")
                 if (downloadSubtitle) {
                     addOption("--write-subs")

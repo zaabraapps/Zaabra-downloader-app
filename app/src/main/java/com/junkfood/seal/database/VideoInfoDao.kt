@@ -33,6 +33,11 @@ interface VideoInfoDao {
     @Query("DELETE FROM DownloadedVideoInfo WHERE videoPath = :path")
     suspend fun deleteInfoByPath(path: String)
 
+    @Query(
+        "UPDATE DownloadedVideoInfo SET videoTitle = :title, videoPath = :newPath WHERE videoPath = :oldPath"
+    )
+    suspend fun renameInfoByPath(oldPath: String, newPath: String, title: String): Int
+
     @Query("select * from DownloadedVideoInfo where videoPath = :path")
     suspend fun getInfoByPath(path: String): DownloadedVideoInfo?
 

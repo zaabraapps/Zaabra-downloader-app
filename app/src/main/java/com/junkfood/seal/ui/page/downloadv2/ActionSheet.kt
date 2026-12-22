@@ -20,12 +20,14 @@ import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.VideoFile
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -59,6 +61,7 @@ import com.junkfood.seal.download.Task.DownloadState.Completed
 import com.junkfood.seal.download.Task.DownloadState.Error
 import com.junkfood.seal.download.Task.DownloadState.FetchingInfo
 import com.junkfood.seal.download.Task.DownloadState.Idle
+import com.junkfood.seal.download.Task.DownloadState.Paused
 import com.junkfood.seal.download.Task.DownloadState.ReadyWithInfo
 import com.junkfood.seal.download.Task.DownloadState.Running
 import com.junkfood.seal.ui.common.LocalFixedColorRoles
@@ -108,6 +111,43 @@ private fun ResumeButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
         contentColor = LocalFixedColorRoles.current.onTertiaryFixedVariant,
         imageVector = Icons.Outlined.RestartAlt,
         text = stringResource(R.string.resume),
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun RetryButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    ActionSheetPrimaryButton(
+        modifier = modifier,
+        containerColor = LocalFixedColorRoles.current.tertiaryFixed,
+        contentColor = LocalFixedColorRoles.current.onTertiaryFixedVariant,
+        imageVector = Icons.Outlined.RestartAlt,
+        text = stringResource(R.string.retry),
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun PauseButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    ActionSheetPrimaryButton(
+        modifier = modifier,
+        containerColor = LocalFixedColorRoles.current.tertiaryFixed,
+        contentColor = LocalFixedColorRoles.current.onTertiaryFixedVariant,
+        imageVector = Icons.Rounded.Pause,
+        text = stringResource(R.string.pause),
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun RenameButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    ActionSheetPrimaryButton(
+        modifier = modifier,
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        outlineColor = MaterialTheme.colorScheme.outlineVariant,
+        imageVector = Icons.Outlined.Edit,
+        text = stringResource(R.string.rename),
         onClick = onClick,
     )
 }
@@ -288,6 +328,14 @@ fun LazyListScope.ActionButtons(
                 }
             }
         }
+        is Paused -> {
+            item(key = "ResumeButton") {
+                ResumeButton(modifier = Modifier.animateItem()) {
+                    onActionPost(task, UiAction.Resume)
+                    onDismissRequest()
+                }
+            }
+        }
         is Completed -> {
             item(key = "PlayButton") {
                 PlayButton(modifier = Modifier.animateItem()) {
@@ -302,8 +350,8 @@ fun LazyListScope.ActionButtons(
             }
         }
         is Error -> {
-            item(key = "ResumeButton") {
-                ResumeButton(modifier = Modifier.animateItem()) {
+            item(key = "RetryButton") {
+                RetryButton(modifier = Modifier.animateItem()) {
                     onActionPost(task, UiAction.Resume)
                     onDismissRequest()
                 }
@@ -314,10 +362,17 @@ fun LazyListScope.ActionButtons(
                 }
             }
         }
+        is Running -> {
+            item(key = "PauseButton") {
+                PauseButton(modifier = Modifier.animateItem()) {
+                    onActionPost(task, UiAction.Pause)
+                    onDismissRequest()
+                }
+            }
+        }
         is FetchingInfo,
         ReadyWithInfo,
-        Idle,
-        is Running -> {
+        Idle -> {
             item(key = "CancelButton") {
                 CancelButton(modifier = Modifier.animateItem()) {
                     onActionPost(task, UiAction.Cancel)
@@ -331,6 +386,14 @@ fun LazyListScope.ActionButtons(
             DeleteButton(modifier = Modifier.animateItem()) {
                 onActionPost(task, UiAction.Delete)
                 onDismissRequest()
+            }
+        }
+        if (downloadState is Completed && !downloadState.filePath.isNullOrEmpty()) {
+            item(key = "RenameButton") {
+                RenameButton(modifier = Modifier.animateItem()) {
+                    onActionPost(task, UiAction.RenameFile(downloadState.filePath))
+                    onDismissRequest()
+                }
             }
         }
     }
@@ -434,7 +497,7 @@ fun ActionSheetInfo(modifier: Modifier = Modifier, task: Task, viewState: ViewSt
         Column(modifier = modifier) {
             HorizontalDivider()
             Text(
-                stringResource(R.string.media_info),
+                stringResource(R.string.details),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
             )

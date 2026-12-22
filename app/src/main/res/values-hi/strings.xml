@@ -9,6 +9,12 @@
     <string name="see_all">सभी देखें</string>
     <string name="play">चलाएं</string>
     <string name="retry">फिर से कोशिश करें</string>
+    <string name="pause">रोकें</string>
+    <string name="details">विवरण</string>
+    <string name="no_formats_available">इस लिंक के लिए कोई प्रारूप उपलब्ध नहीं है।</string>
+    <string name="delete_download_confirmation">क्या यह डाउनलोड और इसकी फ़ाइल मिटानी है?</string>
+    <string name="rename_file_prompt">फ़ाइल का नया नाम लिखें</string>
+    <string name="file_operation_failed">फ़ाइल पर कार्रवाई पूरी नहीं हो सकी।</string>
     <string name="refresh_rate">रिफ्रेश रेट</string>
     <string name="refresh_rate_desc">समर्थित डिस्प्ले रिफ्रेश रेट चुनें</string>
     <string name="refresh_rate_auto">ऑटो</string>
@@ -141,7 +147,7 @@
     <string name="permission_issue">स्टोरेज अनुमति मुद्दा</string>
     <string name="permission_issue_desc">डाउनलोड/ और दस्तावेज़/ के बाहर निर्देशिकाएँ समर्थित नहीं हैं</string>
     <string name="battery_configuration">बैटरी संरचना</string>
-    <string name="service_title">सील डाउनलोड कर रही है…</string>
+    <string name="service_title">Ek Tap डाउनलोड कर रहा है…</string>
     <string name="unknown_error">अज्ञात त्रुटि</string>
     <string name="translate">अनुवाद करें</string>
     <string name="prefix">पथ टेम्पलेट</string>

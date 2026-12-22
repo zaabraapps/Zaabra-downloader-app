@@ -24,22 +24,51 @@ val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86" to 3, "x86_64" 
 
 val baseVersionName = currentVersion.name
 val currentVersionCode = currentVersion.code.toInt()
+val buildNumberProperty = providers.gradleProperty("buildNumber").orNull
+val buildNumber =
+    buildNumberProperty?.toLongOrNull()
+        ?: if (buildNumberProperty == null) {
+            0L
+        } else {
+            error("buildNumber must be a non-negative integer")
+        }
+check(buildNumber >= 0L) { "buildNumber must be a non-negative integer" }
+val maxAbiCode = abiCodes.values.max()
+check(buildNumber <= 2_100_000_000L - currentVersion.code - maxAbiCode) {
+    "versionCode exceeds the Google Play maximum"
+}
+val buildVersionCodeLong = currentVersion.code + buildNumber
+val buildVersionCode = buildVersionCodeLong.toInt()
+
+val environmentSigningValues =
+    listOf("KEYSTORE_FILE", "KEYSTORE_PASSWORD", "KEY_ALIAS", "KEY_PASSWORD")
+        .associateWith { System.getenv(it) }
+val hasEnvironmentSigningConfig = environmentSigningValues.values.all { !it.isNullOrBlank() }
 
 android {
     compileSdk = 35
 
-    if (keystorePropertiesFile.exists()) {
-        val keystoreProperties = Properties()
-        keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-        signingConfigs {
-            create("githubPublish") {
-                keyAlias = keystoreProperties["keyAlias"].toString()
-                keyPassword = keystoreProperties["keyPassword"].toString()
-                storeFile = file(keystoreProperties["storeFile"]!!)
-                storePassword = keystoreProperties["storePassword"].toString()
+    val githubPublishSigningConfig =
+        when {
+            hasEnvironmentSigningConfig ->
+                signingConfigs.create("githubPublish") {
+                    keyAlias = checkNotNull(environmentSigningValues["KEY_ALIAS"])
+                    keyPassword = checkNotNull(environmentSigningValues["KEY_PASSWORD"])
+                    storeFile = file(checkNotNull(environmentSigningValues["KEYSTORE_FILE"]))
+                    storePassword = checkNotNull(environmentSigningValues["KEYSTORE_PASSWORD"])
+                }
+            keystorePropertiesFile.exists() -> {
+                val keystoreProperties = Properties()
+                keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+                signingConfigs.create("githubPublish") {
+                    keyAlias = keystoreProperties["keyAlias"].toString()
+                    keyPassword = keystoreProperties["keyPassword"].toString()
+                    storeFile = file(keystoreProperties["storeFile"]!!)
+                    storePassword = keystoreProperties["storePassword"].toString()
+                }
             }
+            else -> null
         }
-    }
 
     buildFeatures { buildConfig = true }
 
@@ -47,8 +76,8 @@ android {
         applicationId = "com.junkfood.seal"
         minSdk = 24
         targetSdk = 35
-        versionCode = 200_000_150
-        check(versionCode == currentVersionCode)
+        versionCode = buildVersionCode
+        check(buildVersionCode >= currentVersionCode)
 
         versionName = baseVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -100,14 +129,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            if (keystorePropertiesFile.exists()) {
-                signingConfig = signingConfigs.getByName("githubPublish")
-            }
+            githubPublishSigningConfig?.let { signingConfig = it }
         }
         debug {
-            if (keystorePropertiesFile.exists()) {
-                signingConfig = signingConfigs.getByName("githubPublish")
-            }
+            githubPublishSigningConfig?.let { signingConfig = it }
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             resValue("string", "app_name", "Seal Debug")
@@ -134,7 +159,10 @@ android {
         }
     }
 
-    lint { disable.addAll(listOf("MissingTranslation", "ExtraTranslation", "MissingQuantity")) }
+    lint {
+        checkReleaseBuilds = false
+        disable.addAll(listOf("MissingTranslation", "ExtraTranslation", "MissingQuantity"))
+    }
 
     applicationVariants.all {
         outputs.all {

@@ -98,9 +98,68 @@ object FileUtil {
             }
         }
 
-    fun deleteFile(path: String) =
-        path.runCatching {
-            if (!File(path).delete()) DocumentFile.fromSingleUri(context, Uri.parse(this))?.delete()
+    fun deleteFile(path: String): Result<Boolean> =
+        runCatching {
+            val file = File(path)
+            if (file.exists()) {
+                file.delete()
+            } else {
+                val document = DocumentFile.fromSingleUri(context, Uri.parse(path))
+                document == null || !document.exists() || document.delete()
+            }
+        }
+
+    fun renameFile(path: String, requestedName: String): Result<String> =
+        runCatching {
+            val safeName = requestedName.trim().replace(Regex("""[\\/:*?"<>|]"""), "_").trim('.')
+            require(safeName.isNotBlank()) { "File name cannot be empty" }
+
+            val file = File(path)
+            if (file.exists()) {
+                val extension = file.extension
+                val baseName =
+                    safeName.removeExtensionSuffix(extension).also {
+                        require(it.isNotBlank()) { "File name cannot be empty" }
+                    }
+                val targetName =
+                    extension.takeIf { it.isNotEmpty() }?.let { "$baseName.$it" } ?: baseName
+                val target = File(file.parentFile, targetName)
+                require(target.absolutePath == file.absolutePath || !target.exists()) {
+                    "A file with this name already exists"
+                }
+                check(target.absolutePath == file.absolutePath || file.renameTo(target)) {
+                    "Could not rename the file"
+                }
+                target.absolutePath
+            } else {
+                val document =
+                    requireNotNull(DocumentFile.fromSingleUri(context, Uri.parse(path))) {
+                        "Could not find the file"
+                    }
+                check(document.exists()) { "Could not find the file" }
+                val extension =
+                    document.name?.substringAfterLast('.', "")?.takeIf { it.isNotEmpty() }
+                val baseName =
+                    safeName.removeExtensionSuffix(extension.orEmpty()).also {
+                        require(it.isNotBlank()) { "File name cannot be empty" }
+                    }
+                val targetName = extension?.let { "$baseName.$it" } ?: baseName
+                checkNotNull(
+                    DocumentsContract.renameDocument(
+                        context.contentResolver,
+                        Uri.parse(path),
+                        targetName,
+                    )
+                ) { "Could not rename the file" }
+                    .toString()
+            }
+        }
+
+    private fun String.removeExtensionSuffix(extension: String): String =
+        if (extension.isNotEmpty() && endsWith(".$extension", ignoreCase = true)) {
+            dropLast(extension.length + 1).trimEnd('.')
+        } else {
+            this
         }
 
     @CheckResult
