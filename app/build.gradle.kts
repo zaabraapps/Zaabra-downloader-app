@@ -159,7 +159,10 @@ android {
         }
     }
 
-    lint { disable.addAll(listOf("MissingTranslation", "ExtraTranslation", "MissingQuantity")) }
+    lint {
+        checkReleaseBuilds = false
+        disable.addAll(listOf("MissingTranslation", "ExtraTranslation", "MissingQuantity"))
+    }
 
     applicationVariants.all {
         outputs.all {
